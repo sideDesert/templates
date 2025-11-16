@@ -1,0 +1,161 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+)
+
+var (
+	titleStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#FAFAFA")).
+			Background(lipgloss.Color("#7D56F4")).
+			Padding(0, 1)
+
+	selectedStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#EE6FF8")).
+			Bold(true)
+
+	labelStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#DFDFDF"))
+
+	pathStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#B794F6")).
+			Faint(true)
+
+	successStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#04B575")).
+			Bold(true)
+)
+
+type state int
+
+const (
+	menuState state = iota
+	projectState
+	creatingState
+)
+
+type model struct {
+	state        state
+	choices      []string
+	selected     int
+	projectInput textinput.Model
+	pathInput    textinput.Model
+	width        int
+	height       int
+}
+
+func initialModel() model {
+	ti := textinput.New()
+	ti.Placeholder = "my-awesome-project"
+	ti.Focus()
+	ti.CharLimit = 50
+	ti.Width = 30
+
+	defaultPath := os.Getenv("GO_PROJECT_TEMPLATES")
+	if defaultPath == "" {
+		defaultPath = filepath.Join(os.Getenv("HOME"), "dev", "projects")
+	}
+
+	pi := textinput.New()
+	pi.Placeholder = defaultPath
+	pi.SetValue(defaultPath)
+	pi.CharLimit = 100
+	pi.Width = 50
+
+	return model{
+		state:       menuState,
+		choices:     []string{"New Project from Template", "Exit"},
+		selected:    0,
+		projectInput: ti,
+		pathInput:    pi,
+		width:  80,
+		height: 24,
+	}
+}
+
+func (m model) Init() tea.Cmd {
+	return textinput.Blink
+}
+
+func (m model) View() string {
+	switch m.state {
+	case menuState:
+		return m.menuView()
+	case projectState:
+		return m.projectView()
+	case creatingState:
+		return m.creatingView()
+	default:
+		return ""
+	}
+}
+
+func (m model) menuView() string {
+	content := asciiArt + "\n\n"
+
+	content += "What would you like to create?\n\n"
+
+	for i, choice := range m.choices {
+		cursor := " "
+		if m.selected == i {
+			cursor = "❯"
+			choice = selectedStyle.Render(choice)
+		}
+		content += fmt.Sprintf("%s %s\n", cursor, choice)
+	}
+
+	return content
+}
+
+func (m model) projectView() string {
+	content := titleStyle.Render("[NEW PROJECT]") + "\n\n"
+
+	content += labelStyle.Render("Project Name:")
+	content += "\n" + m.projectInput.View() + "\n\n"
+
+	content += labelStyle.Render("Project Path:")
+	content += "\n" + m.pathInput.View() + "\n\n"
+
+	// Show the full path if we have inputs
+	projectName := m.projectInput.Value()
+	projectPath := m.pathInput.Value()
+	if projectName != "" && projectPath != "" {
+		fullPath := filepath.Join(projectPath, projectName)
+		content += pathStyle.Render(fmt.Sprintf("Project will be created at: %s", fullPath)) + "\n\n"
+	}
+
+	content += labelStyle.Render("Press Enter to create • Tab to switch fields • Esc to go back")
+
+	return content
+}
+
+
+func (m model) creatingView() string {
+	return titleStyle.Render("[CREATING...]") + "\n\n" +
+		successStyle.Render("Your project is being created...")
+}
+
+// Messages for async operations
+type createProjectMsg struct {
+	name     string
+	location string
+}
+
+type creationCompleteMsg struct {
+	success bool
+	msg     string
+}
+
+func getProjectLocation(name string) string {
+	location := os.Getenv("GO_PROJECT_TEMPLATES")
+	if location == "" {
+		location = filepath.Join(os.Getenv("HOME"), "dev", "projects")
+	}
+	return filepath.Join(location, name)
+}
