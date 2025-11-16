@@ -37,17 +37,22 @@ type state int
 const (
 	menuState state = iota
 	projectState
+	featureState
 	creatingState
 )
 
 type model struct {
-	state        state
-	choices      []string
-	selected     int
-	projectInput textinput.Model
-	pathInput    textinput.Model
-	width        int
-	height       int
+	state         state
+	choices       []string
+	selected      int
+	projectInput  textinput.Model
+	pathInput     textinput.Model
+	featureInput  textinput.Model
+	coreOption    bool
+	httpOption    bool
+	moduleOption  bool
+	width         int
+	height        int
 }
 
 func initialModel() model {
@@ -68,14 +73,24 @@ func initialModel() model {
 	pi.CharLimit = 100
 	pi.Width = 50
 
+	fi := textinput.New()
+	fi.Placeholder = "user"
+	fi.Focus()
+	fi.CharLimit = 30
+	fi.Width = 30
+
 	return model{
-		state:       menuState,
-		choices:     []string{"New Project from Template", "Exit"},
-		selected:    0,
+		state:        menuState,
+		choices:      []string{"New Project from Template", "New Feature", "Exit"},
+		selected:     0,
 		projectInput: ti,
 		pathInput:    pi,
-		width:  80,
-		height: 24,
+		featureInput: fi,
+		coreOption:   true,
+		httpOption:   true,
+		moduleOption: true,
+		width:        80,
+		height:       24,
 	}
 }
 
@@ -89,6 +104,8 @@ func (m model) View() string {
 		return m.menuView()
 	case projectState:
 		return m.projectView()
+	case featureState:
+		return m.featureView()
 	case creatingState:
 		return m.creatingView()
 	default:
@@ -150,6 +167,40 @@ type createProjectMsg struct {
 type creationCompleteMsg struct {
 	success bool
 	msg     string
+}
+
+func (m model) featureView() string {
+	content := titleStyle.Render("[NEW FEATURE]") + "\n\n"
+
+	content += labelStyle.Render("Feature Name:")
+	content += "\n" + m.featureInput.View() + "\n\n"
+
+	content += labelStyle.Render("Components to generate:")
+
+	// Core option
+	coreCursor := "☐"
+	if m.coreOption {
+		coreCursor = "☒"
+	}
+	content += fmt.Sprintf("\n%s Core domain (entity, repository, service)", coreCursor)
+
+	// HTTP option
+	httpCursor := "☐"
+	if m.httpOption {
+		httpCursor = "☒"
+	}
+	content += fmt.Sprintf("\n%s HTTP adapter (handler, routes)", httpCursor)
+
+	// Module option
+	moduleCursor := "☐"
+	if m.moduleOption {
+		moduleCursor = "☒"
+	}
+	content += fmt.Sprintf("\n%s FX module (dependency injection)", moduleCursor)
+
+	content += "\n\n" + labelStyle.Render("Press Enter to create • 1-3 to toggle options • Esc to go back")
+
+	return content
 }
 
 func getProjectLocation(name string) string {

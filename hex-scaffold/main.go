@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func main() {
@@ -128,14 +128,16 @@ func createFeatureQuick() {
 
 // ASCII Art for the CLI
 const asciiArt = `
-    ___   __  __ _       _     _
-   / __| /  \/  | |     | |   (_)
-  | (___ | .  . | | __ _| |__  _  ___  ___
-   \___ \| |\/| | |/ _` + "`" + `| '_ \| |/ _ \/ __|
-   ____) | |  | | | (_| | | | | |  __/\__ \
-  |_____/|_|  |_|_|\__,_|_| |_|_|\___||___/
-
-        ⬡ HEXAGONAL PROJECT SCAFFOLDER ⬡
+ █████   █████                     
+▒▒███   ▒▒███                      
+ ▒███    ▒███   ██████  █████ █████
+ ▒███████████  ███▒▒███▒▒███ ▒▒███ 
+ ▒███▒▒▒▒▒███ ▒███████  ▒▒▒█████▒  
+ ▒███    ▒███ ▒███▒▒▒    ███▒▒▒███ 
+ █████   █████▒▒██████  █████ █████
+▒▒▒▒▒   ▒▒▒▒▒  ▒▒▒▒▒▒  ▒▒▒▒▒ ▒▒▒▒▒ 
+                                   
+⬡ GO PROJECT SCAFFOLDER ⬡
 `
 
 func printASCIIArt() {
@@ -158,7 +160,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case createProjectMsg:
 		return m.handleCreateProject(msg)
 
-	
 	case creationCompleteMsg:
 		if msg.success {
 			fmt.Println(successStyle.Render("[SUCCESS] " + msg.msg))
@@ -187,6 +188,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.projectInput.Focus()
 					return m, textinput.Blink
 				case 1:
+					m.state = featureState
+					m.featureInput.Focus()
+					return m, textinput.Blink
+				case 2:
 					return m, tea.Quit
 				}
 			case tea.KeyCtrlC, tea.KeyEsc:
@@ -234,8 +239,54 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				return m, cmd
 			}
+
+		case featureState:
+			switch msg.Type {
+			case tea.KeyEnter:
+				if m.featureInput.Value() != "" {
+					m.state = creatingState
+					featureName := m.featureInput.Value()
+					opts := map[string]bool{
+						"core":   m.coreOption,
+						"http":   m.httpOption,
+						"module": m.moduleOption,
+					}
+					return m, func() tea.Msg {
+						err := createFeature(featureName, opts)
+						if err != nil {
+							return creationCompleteMsg{success: false, msg: err.Error()}
+						}
+						return creationCompleteMsg{
+							success: true,
+							msg:     fmt.Sprintf("Feature '%s' created successfully!", featureName),
+						}
+					}
+				}
+			case tea.KeyCtrlC, tea.KeyEsc:
+				m.state = menuState
+				m.featureInput.Blur()
+			default:
+				// Handle number keys for toggling options
+				if msg.String() == "1" {
+					m.coreOption = !m.coreOption
+					return m, nil
+				} else if msg.String() == "2" {
+					m.httpOption = !m.httpOption
+					return m, nil
+				} else if msg.String() == "3" {
+					m.moduleOption = !m.moduleOption
+					return m, nil
+				}
+
+				var cmd tea.Cmd
+				if m.featureInput.Focused() {
+					m.featureInput, cmd = m.featureInput.Update(msg)
+				}
+				return m, cmd
+			}
 		}
 	}
 
 	return m, cmd
 }
+

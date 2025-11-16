@@ -140,110 +140,59 @@ func createFeature(featureName string, opts map[string]bool) error {
 }
 
 func generateCoreDomain(featureName, featureDir string) error {
-	coreDir := filepath.Join(featureDir, "core")
-	if err := os.MkdirAll(coreDir, 0755); err != nil {
-		return err
+	// First try to copy from template if it exists
+	templateDir := getTemplateDirectory()
+	if templateDir != "" {
+		// Check if template has a feature directory with examples
+		templateFeatureDir := filepath.Join(templateDir, "internal", "features")
+		if templates, err := os.ReadDir(templateFeatureDir); err == nil && len(templates) > 0 {
+			// Find the first feature template to copy structure from
+			templateExample := templates[0].Name()
+			templateExampleDir := filepath.Join(templateFeatureDir, templateExample)
+
+			// Copy core directory structure from template
+			templateCoreDir := filepath.Join(templateExampleDir, "core")
+			if _, err := os.Stat(templateCoreDir); err == nil {
+				return copyFeatureTemplate(templateCoreDir, featureDir, featureName)
+			}
+		}
 	}
 
-	entityName := strings.Title(featureName)
-
-	// Generate entity.go
-	entityTemplate := fmt.Sprintf(`package core
-
-// %s represents the %s domain entity
-type %s struct {
-	ID   string `+"`json:\"id\"`"+`
-	// Add your fields here
-}
-
-// New%s creates a new %s instance
-func New%s() *%s {
-	return &%s{
-		ID: generateID(),
-	}
-}
-
-// generateID generates a unique ID (replace with actual implementation)
-func generateID() string {
-	return "placeholder-id"
-}`, entityName, featureName, entityName, entityName, entityName, entityName, entityName, entityName)
-
-	if err := writeFile(filepath.Join(coreDir, "entity.go"), entityTemplate); err != nil {
-		return err
-	}
-
-	// Generate port.go
-	portTemplate := fmt.Sprintf(`package core
-
-// %sRepository defines the interface for %s data access
-type %sRepository interface {
-	Create(%s *%s) error
-	GetByID(id string) (*%s, error)
-	Update(%s *%s) error
-	Delete(id string) error
-	List() ([]*%s, error)
-}`, entityName, featureName, entityName, entityName, entityName, entityName, entityName, entityName, entityName, entityName)
-
-	if err := writeFile(filepath.Join(coreDir, "port.go"), portTemplate); err != nil {
-		return err
-	}
-
-	// Generate service.go
-	serviceTemplate := fmt.Sprintf(`package core
-
-import "context"
-
-// %sService handles business logic for %s entities
-type %sService struct {
-	repo %sRepository
-}
-
-// New%sService creates a new %sService
-func New%sService(repo %sRepository) *%sService {
-	return &%sService{
-		repo: repo,
-	}
-}
-
-// Create creates a new %s
-func (s *%sService) Create(ctx context.Context, %s *%s) error {
-	return s.repo.Create(%s)
-}
-
-// GetByID retrieves a %s by ID
-func (s *%sService) GetByID(ctx context.Context, id string) (*%s, error) {
-	return s.repo.GetByID(id)
-}
-
-// Update updates a %s
-func (s *%sService) Update(ctx context.Context, %s *%s) error {
-	return s.repo.Update(%s)
-}
-
-// Delete deletes a %s by ID
-func (s *%sService) Delete(ctx context.Context, id string) error {
-	return s.repo.Delete(id)
-}
-
-// List retrieves all %s entities
-func (s *%sService) List(ctx context.Context) ([]*%s, error) {
-	return s.repo.List()
-}`, entityName, featureName, entityName, entityName, entityName, entityName, entityName, entityName, entityName, entityName, entityName, entityName, featureName, entityName, entityName, entityName, entityName, featureName, entityName, entityName, entityName, featureName, entityName, entityName, entityName, featureName, entityName, entityName, entityName, entityName)
-
-	if err := writeFile(filepath.Join(coreDir, "service.go"), serviceTemplate); err != nil {
-		return err
-	}
-
-	return nil
+	// Fallback to generated templates if template doesn't exist
+	return generateCoreDomainFallback(featureName, featureDir)
 }
 
 func generateHTTPAdapter(featureName, featureDir string) error {
+	// First try to copy from template if it exists
+	templateDir := getTemplateDirectory()
+	if templateDir != "" {
+		// Check if template has a feature directory with examples
+		templateFeatureDir := filepath.Join(templateDir, "internal", "features")
+		if templates, err := os.ReadDir(templateFeatureDir); err == nil && len(templates) > 0 {
+			// Find the first feature template to copy structure from
+			templateExample := templates[0].Name()
+			templateExampleDir := filepath.Join(templateFeatureDir, templateExample)
+
+			// Copy adapters/http directory structure from template
+			templateHTTPDir := filepath.Join(templateExampleDir, "adapters", "http")
+			if _, err := os.Stat(templateHTTPDir); err == nil {
+				httpDir := filepath.Join(featureDir, "adapters", "http")
+				return copyFeatureTemplate(templateHTTPDir, httpDir, featureName)
+			}
+		}
+	}
+
+	// Fallback to generated templates if template doesn't exist
+	return generateHTTPAdapterFallback(featureName, featureDir)
+}
+
+// generateHTTPAdapterFallback generates HTTP adapter files when template is not available
+func generateHTTPAdapterFallback(featureName, featureDir string) error {
+	entityName := strings.Title(featureName)
 	httpDir := filepath.Join(featureDir, "adapters", "http")
 	if err := os.MkdirAll(httpDir, 0755); err != nil {
 		return err
 	}
-
-	entityName := strings.Title(featureName)
 
 	// Generate handler.go
 	handlerTemplate := fmt.Sprintf(`package http
@@ -311,7 +260,7 @@ func (h *%sHandler) Update(c *fiber.Ctx) error {
 		})
 	}
 
-	%g.ID = id
+	%s.ID = id
 	if err := h.service.Update(c.Context(), &%s); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": err.Error(),
@@ -344,7 +293,7 @@ func (h *%sHandler) List(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(%sList)
-}`, getGoModuleName(), featureName, entityName, featureName, entityName, entityName, entityName, entityName, entityName, entityName, entityName, entityName, entityName, featureName, entityName, featureName, strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), featureName, entityName, strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), featureName, entityName, strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), featureName, entityName, strings.ToLower(featureName), strings.ToLower(featureName))
+}`, getGoModuleName(), featureName, entityName, featureName, entityName, entityName, entityName, entityName, entityName, entityName, entityName, entityName, entityName, featureName, entityName, featureName, strings.ToLower(featureName), entityName, strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), featureName, entityName, strings.ToLower(featureName), entityName, strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), featureName, entityName, strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName), strings.ToLower(featureName))
 
 	if err := writeFile(filepath.Join(httpDir, "handler.go"), handlerTemplate); err != nil {
 		return err
@@ -354,16 +303,39 @@ func (h *%sHandler) List(c *fiber.Ctx) error {
 }
 
 func generateModule(featureName, featureDir string) error {
+	// First try to copy from template if it exists
+	templateDir := getTemplateDirectory()
+	if templateDir != "" {
+		// Check if template has a feature directory with examples
+		templateFeatureDir := filepath.Join(templateDir, "internal", "features")
+		if templates, err := os.ReadDir(templateFeatureDir); err == nil && len(templates) > 0 {
+			// Find the first feature template to copy structure from
+			templateExample := templates[0].Name()
+			templateExampleDir := filepath.Join(templateFeatureDir, templateExample)
+
+			// Copy module.go from template
+			templateModuleFile := filepath.Join(templateExampleDir, "module.go")
+			if _, err := os.Stat(templateModuleFile); err == nil {
+				return copyFeatureTemplate(templateModuleFile, filepath.Join(featureDir, "module.go"), featureName)
+			}
+		}
+	}
+
+	// Fallback to generated templates if template doesn't exist
+	return generateModuleFallback(featureName, featureDir)
+}
+
+// generateModuleFallback generates module file when template is not available
+func generateModuleFallback(featureName, featureDir string) error {
 	entityName := strings.Title(featureName)
 	lowerFeatureName := strings.ToLower(featureName)
 
 	moduleTemplate := fmt.Sprintf(`package %s
 
 import (
-	"go.uber.org/fx"
-
-	"%s/internal/features/%s/adapters/http"
+	httpAdapter "%s/internal/features/%s/adapters/http"
 	"%s/internal/features/%s/core"
+	"go.uber.org/fx"
 )
 
 // Module is the FX module for the %s feature
@@ -371,7 +343,7 @@ var Module = fx.Module(
 	"%s",
 	fx.Provide(
 		core.New%sService,
-		http.New%sHandler,
+		httpAdapter.New%sHandler,
 	),
 )`, lowerFeatureName, getGoModuleName(), lowerFeatureName, getGoModuleName(), lowerFeatureName, lowerFeatureName, entityName, entityName)
 
@@ -380,12 +352,36 @@ var Module = fx.Module(
 
 // Helper functions
 func getTemplateDirectory() string {
-	// Check if we can find the go-hex template in the current directory
+	// Priority 1: Always prefer the development template directory
+	devTemplate := "/home/siddarth/dev/template/go-hex"
+	if _, err := os.Stat(devTemplate); err == nil {
+		return devTemplate
+	}
+
+	// Priority 2: Check environment variable for custom template path
+	if env := os.Getenv("GO_PROJECT_TEMPLATES"); env != "" {
+		templateDir := filepath.Join(env, "go-hex")
+		if _, err := os.Stat(templateDir); err == nil {
+			return templateDir
+		}
+	}
+
+	// Priority 3: Get the directory where the binary is located
+	execPath, err := os.Executable()
+	if err == nil {
+		binDir := filepath.Dir(execPath)
+		templateDir := filepath.Join(binDir, "..", "go-hex")
+		if _, err := os.Stat(templateDir); err == nil {
+			return templateDir
+		}
+	}
+
+	// Priority 4: Check if we can find the go-hex template in the current directory
 	if _, err := os.Stat("go-hex"); err == nil {
 		return "go-hex"
 	}
 
-	// Check if we're in the template directory ourselves
+	// Priority 5: Check if we're in the template directory ourselves
 	if _, err := os.Stat("go.mod"); err == nil {
 		if content, err := os.ReadFile("go.mod"); err == nil {
 			if strings.Contains(string(content), "go-hex") {
@@ -394,13 +390,7 @@ func getTemplateDirectory() string {
 		}
 	}
 
-	// Check environment variable
-	if env := os.Getenv("GO_PROJECT_TEMPLATES"); env != "" {
-		return filepath.Join(env, "go-hex")
-	}
-
-	// Default to current directory ../go-hex
-	return "../go-hex"
+	return ""
 }
 
 func getGoModulePath(projectName string) string {
@@ -462,3 +452,114 @@ func copyDirectory(src, dst, projectName, goModulePath string) error {
 func writeFile(path, content string) error {
 	return os.WriteFile(path, []byte(content), 0644)
 }
+
+// copyFeatureTemplate copies template files from source to destination with variable replacement
+func copyFeatureTemplate(templateSrcDir, featureDestDir, featureName string) error {
+	entityName := strings.Title(featureName)
+	lowerFeatureName := strings.ToLower(featureName)
+
+	return filepath.Walk(templateSrcDir, func(path string, info fs.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+
+		relPath, err := filepath.Rel(templateSrcDir, path)
+		if err != nil {
+			return err
+		}
+
+		destPath := filepath.Join(featureDestDir, relPath)
+
+		if info.IsDir() {
+			return os.MkdirAll(destPath, info.Mode())
+		}
+
+		// Copy file and replace template variables
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+
+		// Replace template variables
+		contentStr := string(content)
+		contentStr = strings.ReplaceAll(contentStr, "github.com/sideDesert/go-hex", getGoModuleName())
+		contentStr = strings.ReplaceAll(contentStr, "User", entityName)
+		contentStr = strings.ReplaceAll(contentStr, "user", lowerFeatureName)
+
+		return writeFile(destPath, contentStr)
+	})
+}
+
+// generateCoreDomainFallback generates core domain files when template is not available
+func generateCoreDomainFallback(featureName, featureDir string) error {
+	entityName := strings.Title(featureName)
+	lowerFeatureName := strings.ToLower(featureName)
+
+	// Create core directory
+	coreDir := filepath.Join(featureDir, "core")
+	if err := os.MkdirAll(coreDir, 0755); err != nil {
+		return err
+	}
+
+	// Generate entity.go
+	entityTemplate := fmt.Sprintf(`package core
+
+type %s struct {
+	ID    string `+"`json:\"id\"`"+`
+	Name  string `+"`json:\"name\"`"+`
+	Email string `+"`json:\"email\"`"+`
+}`, entityName)
+
+	if err := writeFile(filepath.Join(coreDir, "entity.go"), entityTemplate); err != nil {
+		return err
+	}
+
+	// Generate service.go
+	serviceTemplate := fmt.Sprintf(`package core
+
+type %sService struct {
+	repo %sRepository
+}
+
+func New%sService(repo %sRepository) *%sService {
+	return &%sService{repo}
+}
+
+func (s *%sService) Create(ctx context.Context, %s *%s) error {
+	return s.repo.Create(%s)
+}
+
+func (s *%sService) GetByID(ctx context.Context, id string) (*%s, error) {
+	return s.repo.GetByID(id)
+}
+
+func (s *%sService) Update(ctx context.Context, %s *%s) error {
+	return s.repo.Update(%s)
+}
+
+func (s *%sService) Delete(ctx context.Context, id string) error {
+	return s.repo.Delete(id)
+}
+
+func (s *%sService) List(ctx context.Context) ([]*%s, error) {
+	return s.repo.List()
+}`, entityName, entityName, entityName, entityName, entityName, entityName, entityName, lowerFeatureName, entityName, lowerFeatureName, entityName, entityName, entityName, lowerFeatureName, entityName, lowerFeatureName, entityName, lowerFeatureName, entityName, entityName, entityName)
+
+	if err := writeFile(filepath.Join(coreDir, "service.go"), serviceTemplate); err != nil {
+		return err
+	}
+
+	// Generate port.go
+	portTemplate := fmt.Sprintf(`package core
+
+type %sRepository interface {
+	Create(%s *%s) error
+	GetByID(id string) (*%s, error)
+	Update(%s *%s) error
+	Delete(id string) error
+	List() ([]*%s, error)
+}`, entityName, lowerFeatureName, entityName, entityName, lowerFeatureName, entityName, entityName)
+
+	return writeFile(filepath.Join(coreDir, "port.go"), portTemplate)
+}
+
