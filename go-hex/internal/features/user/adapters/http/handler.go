@@ -31,6 +31,13 @@ func (h *UserHandler) Register(c *fiber.Ctx) error {
 
 	return c.JSON(fiber.Map{
 		"id":    user.ID,
+		"name":  user.Name,
 		"email": user.Email,
+	})
+}
+
+func (h *UserHandler) Health(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{
+		"status": "ok",
 	})
 }

@@ -86,14 +86,7 @@ internal/features/{feature}/
 ```bash
 $ ./hex-scaffold
 
-    ___   __  __ _       _     _
-   / __| /  \/  | |     | |   (_)
-  | (___ | .  . | | __ _| |__  _  ___  ___
-   \___ \| |\/| | |/ _` | '_ \| |/ _ \/ __|
-   ____) | |  | | | (_| | | | | |  __/\__ \
-  |_____/|_|  |_|_|\__,_|_| |_|_|\___||___/
-
-        ⬡ HEXAGONAL PROJECT SCAFFOLDER ⬡
+⬡ HEXAGONAL PROJECT SCAFFOLDER ⬡
 
 What would you like to create?
 

@@ -34,6 +34,15 @@ func main() {
 }
 
 func createProjectQuick() {
+	// Check if user has configured GitHub username
+	config, firstTime, _ := loadConfig()
+	if firstTime || config.GitHubUsername == "" {
+		fmt.Println("[ERROR] GitHub username not configured!")
+		fmt.Println("Please run 'hex-scaffold' without arguments to set up your GitHub username first.")
+		os.Exit(1)
+		return
+	}
+
 	if len(os.Args) < 3 {
 		fmt.Println("Usage: hex-scaffold project <project-name> [path]")
 		fmt.Println("\nExample:")
@@ -192,6 +201,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.featureInput.Focus()
 					return m, textinput.Blink
 				case 2:
+					m.state = changeUsernameState
+					m.usernameInput.Focus()
+					m.usernameInput.SetValue("")
+					return m, textinput.Blink
+				case 3:
 					return m, tea.Quit
 				}
 			case tea.KeyCtrlC, tea.KeyEsc:
@@ -282,6 +296,50 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if m.featureInput.Focused() {
 					m.featureInput, cmd = m.featureInput.Update(msg)
 				}
+				return m, cmd
+			}
+
+		case usernameState:
+			switch msg.Type {
+			case tea.KeyEnter:
+				username := m.usernameInput.Value()
+				if username != "" {
+					m.config.GitHubUsername = username
+					if err := saveConfig(m.config); err != nil {
+						fmt.Printf("Error saving config: %v\n", err)
+						return m, tea.Quit
+					}
+					m.usernameInput.Blur()
+					m.state = menuState
+					m.projectInput.Focus()
+				}
+			case tea.KeyCtrlC, tea.KeyEsc:
+				return m, tea.Quit
+			default:
+				var cmd tea.Cmd
+				m.usernameInput, cmd = m.usernameInput.Update(msg)
+				return m, cmd
+			}
+
+		case changeUsernameState:
+			switch msg.Type {
+			case tea.KeyEnter:
+				username := m.usernameInput.Value()
+				if username != "" {
+					m.config.GitHubUsername = username
+					if err := saveConfig(m.config); err != nil {
+						fmt.Printf("Error saving config: %v\n", err)
+						return m, tea.Quit
+					}
+					m.usernameInput.Blur()
+					m.state = menuState
+				}
+			case tea.KeyCtrlC, tea.KeyEsc:
+				m.usernameInput.Blur()
+				m.state = menuState
+			default:
+				var cmd tea.Cmd
+				m.usernameInput, cmd = m.usernameInput.Update(msg)
 				return m, cmd
 			}
 		}

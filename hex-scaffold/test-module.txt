@@ -1,0 +1,14 @@
+package main
+
+import (
+	"github.com/sideDesert/go-hex/internal/features/user"
+	"github.com/sideDesert/go-hex/internal/features/testFeature"
+
+	"go.uber.org/fx"
+)
+
+var Module = fx.Module(
+	"features",
+	user.Module,
+	testFeature.Module,
+)

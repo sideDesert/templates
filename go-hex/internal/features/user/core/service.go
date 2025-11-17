@@ -1,19 +1,21 @@
 package core
 
+import logger "github.com/sideDesert/go-hex/internal/pkg/logger"
+
 type UserService struct {
-	repo UserRepository
+	repo   UserRepository
+	logger logger.Logger
 }
 
-func NewUserService(repo UserRepository) *UserService {
-	return &UserService{repo}
+func NewUserService(repo UserRepository, logger logger.Logger) *UserService {
+	return &UserService{repo, logger}
 }
 
 func generateID() string {
-	return "some-di"
+	return "m3Osdi"
 }
 
 func (s *UserService) Register(name string, email string) (User, error) {
-
 	user := User{
 		ID:    generateID(),
 		Name:  name,

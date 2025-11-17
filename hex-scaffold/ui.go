@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -39,7 +40,14 @@ const (
 	projectState
 	featureState
 	creatingState
+	usernameState
+	changeUsernameState
 )
+
+// Config holds user preferences
+type Config struct {
+	GitHubUsername string `json:"github_username"`
+}
 
 type model struct {
 	state         state
@@ -48,6 +56,9 @@ type model struct {
 	projectInput  textinput.Model
 	pathInput     textinput.Model
 	featureInput  textinput.Model
+	usernameInput textinput.Model
+	config        Config
+	firstTime     bool
 	coreOption    bool
 	httpOption    bool
 	moduleOption  bool
@@ -55,7 +66,49 @@ type model struct {
 	height        int
 }
 
+// getConfigPath returns the path to the config file
+func getConfigPath() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".hex-scaffold.json")
+}
+
+// loadConfig loads the user configuration
+func loadConfig() (Config, bool, error) {
+	configPath := getConfigPath()
+
+	// Check if config file exists
+	if _, err := os.Stat(configPath); os.IsNotExist(err) {
+		return Config{}, true, nil // First time setup
+	}
+
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		return Config{}, false, err
+	}
+
+	var config Config
+	if err := json.Unmarshal(data, &config); err != nil {
+		return Config{}, false, err
+	}
+
+	return config, false, nil
+}
+
+// saveConfig saves the user configuration
+func saveConfig(config Config) error {
+	configPath := getConfigPath()
+	data, err := json.MarshalIndent(config, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(configPath, data, 0644)
+}
+
 func initialModel() model {
+	// Load configuration
+	config, firstTime, _ := loadConfig()
+
 	ti := textinput.New()
 	ti.Placeholder = "my-awesome-project"
 	ti.Focus()
@@ -79,18 +132,33 @@ func initialModel() model {
 	fi.CharLimit = 30
 	fi.Width = 30
 
+	ui := textinput.New()
+	ui.Placeholder = "your-username"
+	ui.CharLimit = 50
+	ui.Width = 30
+
+	// Set initial state based on whether this is first time setup
+	initialState := menuState
+	if firstTime || config.GitHubUsername == "" {
+		initialState = usernameState
+		ui.Focus()
+	}
+
 	return model{
-		state:        menuState,
-		choices:      []string{"New Project from Template", "New Feature", "Exit"},
-		selected:     0,
-		projectInput: ti,
-		pathInput:    pi,
-		featureInput: fi,
-		coreOption:   true,
-		httpOption:   true,
-		moduleOption: true,
-		width:        80,
-		height:       24,
+		state:         initialState,
+		choices:       []string{"New Project from Template", "New Feature", "Change GitHub Username", "Exit"},
+		selected:      0,
+		projectInput:  ti,
+		pathInput:     pi,
+		featureInput:  fi,
+		usernameInput: ui,
+		config:        config,
+		firstTime:     firstTime,
+		coreOption:    true,
+		httpOption:    true,
+		moduleOption:  true,
+		width:         80,
+		height:        24,
 	}
 }
 
@@ -108,13 +176,18 @@ func (m model) View() string {
 		return m.featureView()
 	case creatingState:
 		return m.creatingView()
+	case usernameState:
+		return m.usernameView()
+	case changeUsernameState:
+		return m.changeUsernameView()
 	default:
 		return ""
 	}
 }
 
 func (m model) menuView() string {
-	content := asciiArt + "\n\n"
+	version := GetBuild()
+	content := asciiArt + "v" + version + "\n\n"
 
 	content += "What would you like to create?\n\n"
 
@@ -151,7 +224,6 @@ func (m model) projectView() string {
 
 	return content
 }
-
 
 func (m model) creatingView() string {
 	return titleStyle.Render("[CREATING...]") + "\n\n" +
@@ -199,6 +271,41 @@ func (m model) featureView() string {
 	content += fmt.Sprintf("\n%s FX module (dependency injection)", moduleCursor)
 
 	content += "\n\n" + labelStyle.Render("Press Enter to create • 1-3 to toggle options • Esc to go back")
+
+	return content
+}
+
+func (m model) usernameView() string {
+	content := titleStyle.Render("[WELCOME TO HEX-SCAFFOLD]") + "\n\n"
+
+	if m.firstTime {
+		content += "Let's set up your workspace! First, I need to know your GitHub username.\n\n"
+	} else {
+		content += "I need to know your GitHub username to generate projects correctly.\n\n"
+	}
+
+	content += labelStyle.Render("GitHub Username:")
+	content += "\n" + m.usernameInput.View() + "\n\n"
+
+	content += pathStyle.Render("This will be used for Go module paths (e.g., github.com/username/project)") + "\n\n"
+
+	content += labelStyle.Render("Press Enter to continue")
+
+	return content
+}
+
+func (m model) changeUsernameView() string {
+	content := titleStyle.Render("[CHANGE GITHUB USERNAME]") + "\n\n"
+
+	content += fmt.Sprintf("Current username: %s\n\n",
+		labelStyle.Render(m.config.GitHubUsername))
+
+	content += labelStyle.Render("New GitHub Username:")
+	content += "\n" + m.usernameInput.View() + "\n\n"
+
+	content += pathStyle.Render("This will update Go module paths for new projects") + "\n\n"
+
+	content += labelStyle.Render("Press Enter to save • Esc to cancel")
 
 	return content
 }
